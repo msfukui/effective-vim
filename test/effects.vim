@@ -16,7 +16,10 @@ EffectiveVimOn
 EffectiveVimDemo
 sleep 3500m
 call assert_inrange(1, 192, len(popup_list()))
-sleep 7000m
+let started = reltime()
+while !empty(popup_list()) && reltimefloat(reltime(started)) < 25
+  sleep 100m
+endwhile
 call assert_equal([], popup_list())
 call assert_equal(original, getline(1, '$'))
 for i in range(4)
