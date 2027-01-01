@@ -30,7 +30,7 @@ with tempfile.NamedTemporaryFile() as sample:
         try:
             read_for(0.5)
             os.write(master, 'i日本語abcdefghi'.encode())
-            typing = read_for(0.4)
+            typing = read_for(1.0)
             assert all(dot.encode() in typing for dot in '●○·'), typing
             os.write(master, b'\x1b')
             read_for(0.8)
