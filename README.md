@@ -91,3 +91,7 @@ vim -Nu NONE -i NONE -n -es -S test/matrix.vim
 vim -Nu NONE -i NONE -n -S test/edges.vim
 python3 test/terminal.py
 ```
+
+## License
+
+[MIT](LICENSE) © 2027 msfukui
