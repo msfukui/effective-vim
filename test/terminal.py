@@ -1,3 +1,4 @@
+import errno
 import os
 import pty
 import select
@@ -53,6 +54,11 @@ with tempfile.NamedTemporaryFile() as sample:
             assert any(chr(i).encode() in rain for i in range(0xff71, 0xff9e)), rain
             assert b'38;5;46m' in rain and b'38;5;22m' in rain, rain
             os.write(master, b':q\r')
+            try:
+                read_for(5)
+            except OSError as exc:
+                if exc.errno != errno.EIO:
+                    raise
             assert vim.wait(timeout=2) == 0
             with open(path, encoding='utf8') as file:
                 assert file.read() == '日本語abcdefghi\n'
