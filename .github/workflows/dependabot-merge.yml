@@ -1,0 +1,83 @@
+name: Merge mature Dependabot updates
+on:
+  schedule:
+    - cron: '37 * * * *'
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+  workflow_dispatch:
+
+permissions: {}
+concurrency: dependabot-merge
+
+jobs:
+  merge:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.event == 'pull_request' &&
+        github.event.workflow_run.conclusion == 'success'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: read
+      checks: read
+    steps:
+      - name: Check age and CI without checking out PR code
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python
+        run: |
+          import datetime as dt
+          import json
+          import os
+          import subprocess
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          cutoff = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=7)
+          required = {"test (macos-latest)", "test (ubuntu-24.04)"}
+
+          def api(path, *args):
+              return json.loads(subprocess.check_output(
+                  ["gh", "api", f"repos/{repo}/{path}", *args]
+              ))
+
+          def eligible(pr):
+              return (
+                  pr["user"]["login"] == "dependabot[bot]"
+                  and pr["state"] == "open" and not pr["draft"]
+                  and pr["base"]["ref"] == "main"
+                  and (pr["head"]["repo"] or {}).get("full_name") == repo
+                  and pr["head"]["ref"].startswith("dependabot/")
+              )
+
+          def old_enough(timestamp):
+              return dt.datetime.fromisoformat(timestamp.replace("Z", "+00:00")) <= cutoff
+
+          for page in api("pulls?base=main&state=open&per_page=100", "--paginate", "--slurp"):
+              for item in page:
+                  if not eligible(item):
+                      continue
+                  path = f"pulls/{item['number']}"
+                  pr = api(path)
+                  if not eligible(pr) or pr["mergeable_state"] != "clean":
+                      continue
+                  sha = pr["head"]["sha"]
+                  commit = api(f"commits/{sha}")
+                  if not all(map(old_enough, [pr["created_at"], commit["commit"]["committer"]["date"]])):
+                      print(f"{path}: waiting for seven full days")
+                      continue
+                  runs = api(f"commits/{sha}/check-runs?per_page=100")["check_runs"]
+                  ci = [r for r in runs if r["app"]["id"] == 15368 and r["name"] in required]
+                  if {r["name"] for r in ci} != required or any(r["conclusion"] != "success" for r in ci):
+                      continue
+                  print(f"{path}: eligible at {sha}")
+                  if os.environ["GITHUB_EVENT_NAME"] != "workflow_dispatch":
+                      result = api(f"{path}/merge", "-X", "PUT", "-f", "merge_method=squash", "-f", f"sha={sha}")
+                      if not result["merged"]:
+                          raise RuntimeError(result["message"])
+                      break
+              else:
+                  continue
+              break
