@@ -1,6 +1,7 @@
 set nocompatible
 set runtimepath^=.
 runtime plugin/effective_vim.vim
+source test/wait.vim
 call setline(1, ['日本語', 'second'])
 let original = getline(1, '$')
 let other = popup_create('other', {})
@@ -15,7 +16,7 @@ doautocmd CursorMoved
 call assert_true(len(popup_list()) > 1)
 EffectiveVimOn
 doautocmd BufWritePost
-sleep 400m
+call WaitMs(400)
 let drops = filter(popup_list(), 'v:val != other')
 call assert_true(len(drops) > &columns / 2)
 let tall = filter(copy(drops), 'popup_getpos(v:val).height > 2')

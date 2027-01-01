@@ -2,6 +2,7 @@ set nocompatible
 set runtimepath^=.
 let g:effective_vim_theme = 'fireworks'
 runtime plugin/effective_vim.vim
+source test/wait.vim
 call setline(1, ['日本語', 'second'])
 let original = getline(1, '$')
 EffectiveVimDemo
@@ -40,7 +41,7 @@ for i in range(20)
   normal! yy
 endfor
 call assert_inrange(2, 193, len(popup_list()))
-sleep 700m
+call WaitMs(700)
 call assert_equal([other], popup_list())
 call assert_equal(['second'], getline(1, '$'))
 if !empty(v:errors)
